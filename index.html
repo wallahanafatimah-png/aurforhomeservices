@@ -37,6 +37,6 @@
 <script>
 const buttons=[...document.querySelectorAll('[data-tab]')];buttons.forEach(b=>b.addEventListener('click',()=>{buttons.forEach(x=>x.classList.toggle('active',x===b));['terms','privacy','delete'].forEach(id=>document.getElementById(id).hidden=id!==b.dataset.tab)}));
 document.getElementById('year').textContent=new Date().getFullYear();
-document.getElementById('deleteForm').addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.currentTarget);const subject=encodeURIComponent('طلب حذف حساب من منصة أور');const body=encodeURIComponent('نوع الحساب: '+d.get('type')+'\nالاسم: '+d.get('name')+'\nرقم الهاتف: '+d.get('phone'));document.getElementById('status').textContent='سيتم فتح تطبيق البريد لإرسال الطلب. لم يتم حذف الحساب تلقائياً.';location.href='mailto:SUPPORT_EMAIL_HERE?subject='+subject+'&body='+body});
+document.getElementById('deleteForm').addEventListener('submit',e=>{e.preventDefault();const d=new FormData(e.currentTarget);const subject=encodeURIComponent('طلب حذف حساب من منصة أور');const body=encodeURIComponent('نوع الحساب: '+d.get('type')+'\nالاسم: '+d.get('name')+'\nرقم الهاتف: '+d.get('phone'));document.getElementById('status').textContent='سيتم فتح تطبيق البريد لإرسال الطلب. لم يتم حذف الحساب تلقائياً.';location.href='mailto:urcustomerservices@gmail.com?subject='+subject+'&body='+body});
 </script>
 </body></html>
