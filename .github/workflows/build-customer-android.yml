@@ -20,6 +20,7 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Reassemble and diagnose customer source
+        id: verify_source
         shell: bash
         run: |
           set -e
