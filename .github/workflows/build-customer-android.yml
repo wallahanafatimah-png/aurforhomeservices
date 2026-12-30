@@ -25,13 +25,21 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t parts < <(printf '%s\n' .source-parts/combined-*.b64 | sort)
+          mapfile -t parts < <(printf '%s\\n' .source-parts/combined-*.b64 | sort)
           test "${#parts[@]}" -eq 19
           cat "${parts[@]}" > /tmp/aur-combined-source.b64
           base64 --decode /tmp/aur-combined-source.b64 > /tmp/aur-combined-source.zip
           echo "729e6c3014cb240740f3bc59657efd7d9944180b897f8c86c8c4e71709a42a71  /tmp/aur-combined-source.zip" | sha256sum --check
           unzip -t /tmp/aur-combined-source.zip
           unzip -o /tmp/aur-combined-source.zip -d .
+
+      - name: Save exact mobile source used for this build
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-combined-mobile-source
+          path: /tmp/aur-combined-source.zip
+          if-no-files-found: error
+          retention-days: 14
 
       - name: Apply mobile TypeScript compatibility fixes
         run: python scripts/prepare-mobile-build.py
