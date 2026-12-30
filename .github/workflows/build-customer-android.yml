@@ -7,6 +7,7 @@ on:
     paths:
       - '.github/workflows/build-customer-android.yml'
       - '.source-parts/combined-*.b64'
+      - 'scripts/prepare-mobile-build.py'
 
 permissions:
   contents: read
