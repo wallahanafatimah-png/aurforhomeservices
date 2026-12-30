@@ -38,6 +38,13 @@ replace_exact(
     1,
 )
 
+replace_exact(
+    "src/screens/customer/CustomerExperience.tsx",
+    ", sectionTitle: { color: OR_COLORS.deepBlue, fontSize: 17, fontWeight: '800', marginTop: 22 }, starRow:",
+    ", starRow:",
+    1,
+)
+
 config = {
   "extends": "expo/tsconfig.base",
   "compilerOptions": {
