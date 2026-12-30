@@ -1,0 +1,50 @@
+name: Inspect reconstructed Expo source
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/inspect-reconstructed-source.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rebuild source archive
+        shell: bash
+        run: |
+          set -euo pipefail
+          files=(
+            .source-parts/01.b64
+            .source-parts/rebuild-02.b64
+            .source-parts/rebuild-03.b64
+            .source-parts/rebuild-04.b64
+            .source-parts/rebuild-05.b64
+            .source-parts/rebuild-06.b64
+            .source-parts/rebuild-07.b64
+            .source-parts/rebuild-08.b64
+            .source-parts/rebuild-09.b64
+            .source-parts/rebuild-10.b64
+            .source-parts/rebuild-11.b64
+            .source-parts/rebuild-12.b64
+            .source-parts/rebuild-13.b64
+            .source-parts/rebuild-14.b64
+            .source-parts/rebuild-15.b64
+            .source-parts/rebuild-16.b64
+            .source-parts/rebuild-17.b64
+            .source-parts/rebuild-18.b64
+            .source-parts/rebuild-19.b64
+          )
+          cat "${files[@]}" | base64 --decode > /tmp/aur-source.zip
+          unzip -t /tmp/aur-source.zip
+          mkdir -p /tmp/source
+          unzip -q /tmp/aur-source.zip -d /tmp/source
+          find /tmp/source -maxdepth 4 -type f | sort > /tmp/source-files.txt
+          cat /tmp/source-files.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: aur-source-tree
+          path: /tmp/source
+          retention-days: 2
