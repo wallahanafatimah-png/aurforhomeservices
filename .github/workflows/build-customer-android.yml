@@ -51,7 +51,7 @@ jobs:
         run: npm install
 
       - name: Install Expo Babel preset required for release bundling
-        run: npx expo install babel-preset-expo --no-audit --no-fund
+        run: npx expo install babel-preset-expo
 
       - name: TypeScript check
         run: npm run typecheck
