@@ -1,0 +1,77 @@
+name: Build Aur Customer Android APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/build-customer-android.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Expo Android debug APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Reassemble and verify customer source
+        shell: bash
+        run: |
+          cat \
+            .source-parts/01.b64 \
+            .source-parts/rebuild-02.b64 \
+            .source-parts/rebuild-03.b64 \
+            .source-parts/rebuild-04.b64 \
+            .source-parts/rebuild-05.b64 \
+            .source-parts/rebuild-06.b64 \
+            .source-parts/rebuild-07.b64 \
+            .source-parts/rebuild-08.b64 \
+            .source-parts/rebuild-09.b64 \
+            .source-parts/rebuild-10.b64 \
+            .source-parts/rebuild-11.b64 \
+            .source-parts/rebuild-12.b64 \
+            .source-parts/rebuild-13.b64 \
+            .source-parts/rebuild-14.b64 \
+            .source-parts/rebuild-15.b64 \
+            .source-parts/rebuild-16.b64 \
+            .source-parts/rebuild-17.b64 \
+            .source-parts/rebuild-18.b64 \
+            .source-parts/rebuild-19.b64 > /tmp/aur-source.b64
+          base64 --decode /tmp/aur-source.b64 > /tmp/aur-customer-source.zip
+          echo "d08b89b9e019428b60a55712bd9f38683c97182a3019a4afee7f084d7f8380fc  /tmp/aur-customer-source.zip" | sha256sum --check -
+          unzip -t /tmp/aur-customer-source.zip
+          unzip -o /tmp/aur-customer-source.zip -d .
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - name: Install JavaScript dependencies
+        run: npm install --no-audit --no-fund
+
+      - name: Generate Android native project
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Build Android APK
+        working-directory: android
+        run: ./gradlew assembleDebug --no-daemon
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: aur-customer-debug-apk
+          path: android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
