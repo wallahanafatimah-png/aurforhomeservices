@@ -1,4 +1,4 @@
-name: Build Aur Customer Android APK
+name: Build Aur Customer and Technician Android APK
 
 on:
   workflow_dispatch:
@@ -6,75 +6,31 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/build-customer-android.yml'
+      - '.source-parts/combined-*.b64'
 
 permissions:
   contents: read
 
 jobs:
   build:
-    name: Expo Android debug APK
+    name: Expo Android combined customer and technician APK
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Reassemble and diagnose customer source
-        id: verify_source
+      - name: Reassemble and verify combined source
         shell: bash
         run: |
-          set -e
-          files=(
-            .source-parts/01.b64
-            .source-parts/rebuild-02.b64
-            .source-parts/rebuild-03.b64
-            .source-parts/rebuild-04.b64
-            .source-parts/rebuild-05.b64
-            .source-parts/rebuild-06.b64
-            .source-parts/rebuild-07.b64
-            .source-parts/rebuild-08.b64
-            .source-parts/rebuild-09.b64
-            .source-parts/rebuild-10.b64
-            .source-parts/rebuild-11.b64
-            .source-parts/rebuild-12.b64
-            .source-parts/rebuild-13.b64
-            .source-parts/rebuild-14.b64
-            .source-parts/rebuild-15.b64
-            .source-parts/rebuild-16.b64
-            .source-parts/rebuild-17.b64
-            .source-parts/rebuild-18.b64
-            .source-parts/rebuild-19.b64
-          )
-          expected=(
-            1353842dd26d038100b7282075e7df3635ef9de6ffc9af9c75344a841dd307b0
-            be6465832336e95c3fe8c3ceda80b2bba17f581306f49cea257ae2fea740d99c
-            52079a7c8b9e9b998d9360cbf6ad4220ba875b87c16089fe292bc76df79604fc
-            6bcd01022c06cb45ddf0ae96cf67082f0518d24042f607be0e64ca23c5d1a9e5
-            7ed817347eadf3a314ac2acf3b3082e5c7a10ea190357373c42ccefcc1d2b014
-            a60b9ac0970149b48ded247cccbefdf3f7ec67bfb9c5bb57c776ca56af992890
-            9f6b6eac75e066110e07db1aa74f4faf15815b6ce9aceaef00f87ea2e40fdf45
-            75c1a84b9656fb335ce278cf0eb74dba013d3cc3395977cbef449d1c14c5105f
-            87b109d038b53c227a3fba813e009db302e049029a0306723b7e821861c78f42
-            cb6c54de82513c05908de948e9e1175bd0daaf5cd5999b332f26a9fc3e58d987
-            b70b43d5d157e23a8e2a66dbc10d36acb9e43c9884e0dc832e0a2341f0a8ad82
-            4730f4512b8009bbc2067af08f1b4be49be758d0ecb18c547fcc33fe4fa9793f
-            defee624f8ae4af8604921a72dc1369bb957865b57f4f1e4e0946d57c3e29014
-            35f77a2fabc7de7cb6f39ad50006266e498fd9cb809c5062a6ec4f7d1fd782b5
-            0dc1820abab45fa00a6455f51475f859cc080b86ba05994cfec5f05b7875799e
-            89334fbbbd6d23870039be657bb21475c4ebc8985dcdb0f9ccb7e8c9dd213268
-            69abba5aada995c99151dcf72cf38a1e72e0e55f2ea5ce857a71350a170ac02b
-            14a22f0cc77317dee60a1007bf6333174327a6bff689db6385d89edaf8bfdb0a
-            0eb8c71d161232b22c17f073ddf9f9b1e7a31685fbee191a600c174316132922
-          )
-          for i in "${!files[@]}"; do
-            printf '%s  %s\n' "${expected[$i]}" "${files[$i]}" | sha256sum --check || true
-          done
-          cat "${files[@]}" > /tmp/aur-source.b64
-          base64 --decode /tmp/aur-source.b64 > /tmp/aur-customer-source.zip
-          echo "Actual reconstructed ZIP:"
-          sha256sum /tmp/aur-customer-source.zip
-          unzip -t /tmp/aur-customer-source.zip
-          unzip -o /tmp/aur-customer-source.zip -d .
+          set -euo pipefail
+          mapfile -t parts < <(printf '%s\n' .source-parts/combined-*.b64 | sort)
+          test "${#parts[@]}" -eq 19
+          cat "${parts[@]}" > /tmp/aur-combined-source.b64
+          base64 --decode /tmp/aur-combined-source.b64 > /tmp/aur-combined-source.zip
+          echo "729e6c3014cb240740f3bc59657efd7d9944180b897f8c86c8c4e71709a42a71  /tmp/aur-combined-source.zip" | sha256sum --check
+          unzip -t /tmp/aur-combined-source.zip
+          unzip -o /tmp/aur-combined-source.zip -d .
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -90,6 +46,12 @@ jobs:
       - name: Install JavaScript dependencies
         run: npm install --no-audit --no-fund
 
+      - name: TypeScript check
+        run: npm run typecheck
+
+      - name: Validate Expo configuration
+        run: npx expo config --type public
+
       - name: Generate Android native project
         run: npx expo prebuild --platform android --no-install
 
@@ -97,10 +59,10 @@ jobs:
         working-directory: android
         run: ./gradlew assembleDebug --no-daemon
 
-      - name: Upload APK artifact
+      - name: Upload combined APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: aur-customer-debug-apk
+          name: aur-combined-debug-apk
           path: android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
