@@ -71,6 +71,7 @@ jobs:
       - name: Generate Android project and sync Capacitor plugins
         working-directory: Aur-Stitch-Mobile
         run: |
+          npm install --no-save typescript
           npx cap add android
           npx cap sync android
 
