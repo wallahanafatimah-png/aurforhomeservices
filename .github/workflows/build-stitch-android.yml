@@ -60,7 +60,7 @@ jobs:
         run: |
           set -euo pipefail
           npm install --no-audit --no-fund
-          npm run build
+          npm run build -- --target es2022
           test "$(find dist/screens/customer -maxdepth 1 -type f -name '*.html' | wc -l)" -eq 36
           test "$(find dist/screens/technician -maxdepth 1 -type f -name '*.html' | wc -l)" -eq 18
           test -s dist/screens/customer/onboarding.html
