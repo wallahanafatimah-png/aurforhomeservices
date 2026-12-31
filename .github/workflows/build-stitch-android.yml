@@ -71,7 +71,15 @@ jobs:
       - name: Generate Android project and sync Capacitor plugins
         working-directory: Aur-Stitch-Mobile
         run: |
-          npm install --no-save typescript
+          rm -f capacitor.config.ts
+          cat > capacitor.config.json <<'JSON'
+          {
+            "appId": "com.aur.home",
+            "appName": "أور",
+            "webDir": "dist",
+            "server": { "androidScheme": "https" }
+          }
+          JSON
           npx cap add android
           npx cap sync android
 
