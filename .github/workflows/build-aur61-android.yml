@@ -9,7 +9,7 @@ on:
       - '.github/workflows/build-aur61-android.yml'
 
 permissions:
-  contents: read
+  contents: write
 
 concurrency:
   group: aur-61-android-${{ github.ref }}
@@ -95,9 +95,20 @@ jobs:
               raise SystemExit(f'APK web assets missing: {missing}; css_count={len(css)}')
           print(f'APK contains all three app entrypoints and {len(css)} bundled CSS files')
           PY
+          cp "$APK" /tmp/Aur-61.apk
+      - name: Publish direct APK download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if gh release view aur-61-v1 >/dev/null 2>&1; then
+            gh release upload aur-61-v1 /tmp/Aur-61.apk --clobber
+          else
+            gh release create aur-61-v1 /tmp/Aur-61.apk --title "AUR 61 Android APK" --notes "Android build generated from the AUR 61 screens with Supabase integration."
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: aur-61-android-apk
-          path: android/app/build/outputs/apk/release/app-release.apk
+          path: /tmp/Aur-61.apk
           if-no-files-found: error
           retention-days: 14
