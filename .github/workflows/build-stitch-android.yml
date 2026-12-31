@@ -55,6 +55,33 @@ jobs:
           test -d Aur-Stitch-Mobile/public/screens/customer
           test -d Aur-Stitch-Mobile/public/screens/technician
 
+      - name: Harden Android startup and screen loading
+        working-directory: Aur-Stitch-Mobile
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          p = Path('src/main.js')
+          s = p.read_text(encoding='utf-8')
+          old = "const routes=await fetch('/route-map.json').then(r=>r.json());"
+          new = "const routes=await fetch('/route-map.json').then(r=>{if(!r.ok)throw new Error('route-map unavailable');return r.json()}).catch(()=>({}));"
+          if old not in s:
+              raise SystemExit('Startup route loader pattern not found')
+          s = s.replace(old, new, 1)
+          old = "function load(role,file,query='',addHistory=true){if(addHistory)historyStack.push({role:currentRole,file:activeFile});currentRole=role;activeFile=file;localStorage.setItem('aur_current_screen',role+'/'+file);frame.src='/screens/'+role+'/'+file+query;}"
+          new = "function load(role,file,query='',addHistory=true){if(!frame)return;if(addHistory)historyStack.push({role:currentRole,file:activeFile});currentRole=role;activeFile=file;try{localStorage.setItem('aur_current_screen',role+'/'+file)}catch(e){};frame.src='/screens/'+role+'/'+file+query;}"
+          if old not in s:
+              raise SystemExit('Screen loader pattern not found')
+          s = s.replace(old, new, 1)
+          old = "window.addEventListener('DOMContentLoaded',()=>load('customer','onboarding.html', '', false));"
+          new = "const startAur=()=>load('customer','onboarding.html','',false);if(document.readyState==='loading')window.addEventListener('DOMContentLoaded',startAur,{once:true});else startAur();"
+          if old not in s:
+              raise SystemExit('Initial screen startup pattern not found')
+          s = s.replace(old, new, 1)
+          p.write_text(s, encoding='utf-8')
+          PY
+
       - name: Install dependencies and compile original Stitch screens
         working-directory: Aur-Stitch-Mobile
         run: |
