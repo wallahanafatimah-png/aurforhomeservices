@@ -7,6 +7,7 @@ on:
     paths:
       - '.source-parts/stitch/**'
       - '.github/workflows/build-stitch-android.yml'
+      - '.github/scripts/**'
 
 permissions:
   contents: read
@@ -81,6 +82,9 @@ jobs:
           s = s.replace(old, new, 1)
           p.write_text(s, encoding='utf-8')
           PY
+
+      - name: Apply responsive sizing, smooth motion and demo preview
+        run: python3 .github/scripts/aur-ui-polish.py
 
       - name: Install dependencies and compile original Stitch screens
         working-directory: Aur-Stitch-Mobile
