@@ -20,52 +20,43 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-      - name: Set up Node
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Set up Java
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
       - name: Install Android SDK packages
         run: sdkmanager --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-      - name: Restore AUR 61 source
+      - name: Restore exact AUR 61 source
         env:
           EXPECTED_SHA256: f68c61fb09d2c274c45190ff22752ad66a2ca8f2dbf5548730b120aa895ecdae
         run: |
           set -euo pipefail
           cat .source-parts/aur61/segment-*.b64 > /tmp/aur61-source.tar.xz.b64
-          test -s /tmp/aur61-source.tar.xz.b64
           base64 --decode /tmp/aur61-source.tar.xz.b64 > /tmp/aur61-app.tar.xz
-          echo "$EXPECTED_SHA256  /tmp/aur61-app.tar.xz" | sha256sum --check --status
+          echo "$EXPECTED_SHA256  /tmp/aur61-app.tar.xz" | sha256sum --check
           tar -xJf /tmp/aur61-app.tar.xz
           test -s public/index.html
           test -s public/customer.html
           test -s public/technician.html
-      - name: Install web dependencies
-        run: npm install --no-audit --no-fund
-      - name: Build local web bundle
+      - name: Install and build the local web app
         run: |
+          npm install --no-audit --no-fund
           npm run build
           test -s dist/index.html
           test -s dist/customer.html
           test -s dist/technician.html
           test -n "$(find dist/assets -type f -name '*.css' -print -quit)"
-          if grep -R "cdn.tailwindcss.com" dist; then
-            echo "Tailwind CDN must not be required by the installed app" >&2
-            exit 1
-          fi
-      - name: Create Capacitor Android project
+          ! grep -R "cdn.tailwindcss.com" dist
+      - name: Create Android app
         run: |
           npx cap add android
           npx cap sync android
-      - name: Add Android location permissions and release signing
+      - name: Add location permissions and release signing
         run: |
           python3 - <<'PY'
           from pathlib import Path
@@ -74,17 +65,17 @@ jobs:
           for permission in ('android.permission.ACCESS_COARSE_LOCATION', 'android.permission.ACCESS_FINE_LOCATION'):
               marker = f'android:name="{permission}"'
               if marker not in text:
-                  text = text.replace('<application', f'<uses-permission android:name="{permission}" />\\n    <application', 1)
+                  text = text.replace('<application', f'<uses-permission android:name="{permission}" />\n    <application', 1)
           manifest.write_text(text)
           gradle = Path('android/app/build.gradle')
           text = gradle.read_text()
           if 'signingConfig signingConfigs.debug' not in text:
-              text = text.replace('release {', 'release {\\n            signingConfig signingConfigs.debug', 1)
+              text = text.replace('release {', 'release {\n            signingConfig signingConfigs.debug', 1)
               if 'signingConfig signingConfigs.debug' not in text:
-                  raise SystemExit('Could not configure a signed release build')
+                  raise SystemExit('Release signing configuration was not found')
               gradle.write_text(text)
           PY
-      - name: Assemble and verify APK
+      - name: Build and verify APK
         working-directory: android
         run: |
           set -euo pipefail
@@ -93,11 +84,18 @@ jobs:
           test -s "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose "$APK"
           "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.aur.home'"
-          unzip -l "$APK" > /tmp/aur-apk-files.txt
-          grep -E 'assets/public/(index|customer|technician)\\.html' /tmp/aur-apk-files.txt
-          grep -E -m1 'assets/public/assets/.*\\.css' /tmp/aur-apk-files.txt
-      - name: Upload installable APK
-        uses: actions/upload-artifact@v4
+          python3 - "$APK" <<'PY'
+          import sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as apk:
+              names = set(apk.namelist())
+          required = ['assets/public/index.html', 'assets/public/customer.html', 'assets/public/technician.html']
+          missing = [name for name in required if name not in names]
+          css = [name for name in names if name.startswith('assets/public/assets/') and name.endswith('.css')]
+          if missing or not css:
+              raise SystemExit(f'APK web assets missing: {missing}; css_count={len(css)}')
+          print(f'APK contains all three app entrypoints and {len(css)} bundled CSS files')
+          PY
+      - uses: actions/upload-artifact@v4
         with:
           name: aur-61-android-apk
           path: android/app/build/outputs/apk/release/app-release.apk
