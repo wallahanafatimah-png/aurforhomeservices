@@ -60,6 +60,15 @@ for path in pages:
     h = h.replace("</head>", '<link rel="stylesheet" href="/aur-responsive.css">\n</head>', 1)
     path.write_text(h, encoding="utf-8")
 
+# The forgotten-password overlay must only appear when the user explicitly opens it.
+portal = ROOT / "public" / "screens" / "technician" / "portal.html"
+portal_html = portal.read_text(encoding="utf-8")
+overlay_old = '<div id="t9__forgotModalOverlay" role="dialog"'
+overlay_new = '<div id="t9__forgotModalOverlay" hidden role="dialog"'
+if overlay_old in portal_html and overlay_new not in portal_html:
+    portal_html = portal_html.replace(overlay_old, overlay_new, 1)
+portal.write_text(portal_html, encoding="utf-8")
+
 p = ROOT / "src" / "main.js"
 s = p.read_text(encoding="utf-8")
 old = "const toast=document.getElementById('toast');\n"
