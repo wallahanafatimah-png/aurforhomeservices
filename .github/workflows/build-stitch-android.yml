@@ -44,8 +44,8 @@ jobs:
         run: |
           set -euo pipefail
           mapfile -t parts < <(find .source-parts/stitch -maxdepth 1 -type f -name 'segment-*.b64' | sort)
-          test "\${#parts[@]}" -eq 47
-          cat "\${parts[@]}" > /tmp/aur-stitch-mobile.tar.xz.b64
+          test "${#parts[@]}" -eq 47
+          cat "${parts[@]}" > /tmp/aur-stitch-mobile.tar.xz.b64
           base64 --decode /tmp/aur-stitch-mobile.tar.xz.b64 > /tmp/aur-stitch-mobile.tar.xz
           echo 'ae72c78cd140d38843b3b24d2e3c292d2616d12654a5e5b63ffe1e4238ca3f88  /tmp/aur-stitch-mobile.tar.xz' | sha256sum --check
           tar -tJf /tmp/aur-stitch-mobile.tar.xz >/tmp/aur-stitch-list.txt
