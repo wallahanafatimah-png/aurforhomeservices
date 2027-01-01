@@ -25,7 +25,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          mapfile -t parts < <(printf '%s\\n' .source-parts/combined-*.b64 | sort)
+          mapfile -t parts < <(printf '%s\n' .source-parts/combined-*.b64 | sort)
           test "${#parts[@]}" -eq 19
           cat "${parts[@]}" > /tmp/aur-combined-source.b64
           base64 --decode /tmp/aur-combined-source.b64 > /tmp/aur-combined-source.zip
