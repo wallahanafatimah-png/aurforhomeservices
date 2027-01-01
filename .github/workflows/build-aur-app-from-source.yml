@@ -68,6 +68,66 @@ jobs:
           test -s www/assets/js/aur-notifications.js
           test -s www/assets/js/aur-mobile-bridge.js
 
+      - name: Apply latest approved UR screen decisions
+        working-directory: aur-mobile-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+
+          web = Path('www')
+          routes = web / 'config' / 'routes.js'
+          if not routes.is_file():
+              raise SystemExit('Generated screen route map is missing.')
+          source = routes.read_text(encoding='utf-8')
+
+          # Saved-location management was explicitly removed from the approved UR product.
+          retired = ('c17b_customersavedlocations', 'c17c_customeraddlocation')
+          for screen_id in retired:
+              pattern = re.compile(
+                  r'^[ \\t]*\\{[ \\t]*\\n'
+                  r'[ \\t]*"id":[ \\t]*"' + re.escape(screen_id) + r'"[\\s\\S]*?'
+                  r'^[ \\t]*\\}[ \\t]*,?[ \\t]*\\n?',
+                  re.MULTILINE
+              )
+              source, count = pattern.subn('', source, count=1)
+              if count != 1:
+                  raise SystemExit(f'Could not remove retired screen route: {screen_id}')
+              page = web / 'screens' / 'customer' / f'{screen_id}.html'
+              if page.exists():
+                  page.unlink()
+
+          source = source.replace('سجل جميع شاشات تطبيق أور (62 شاشة منظمة)',
+                                  'سجل شاشات تطبيق أور المعتمدة')
+          routes.write_text(source, encoding='utf-8')
+
+          # Confirm legal link and Iraqi governorate-only onboarding remain intact.
+          config = source
+          legal = 'https://wallahanafatimah-png.github.io/aurforhomeservices/'
+          if legal not in config:
+              raise SystemExit('Approved UR legal portal URL is missing.')
+          onboarding = (web / 'screens' / 'customer' / 'c05_personalinfo.html')
+          if not onboarding.is_file():
+              raise SystemExit('Customer onboarding screen is missing.')
+          onboarding_text = onboarding.read_text(encoding='utf-8')
+          if 'governorateSelect' not in onboarding_text or 'حلبجة' in onboarding_text:
+              raise SystemExit('Customer governorate selector failed its approved 18-governorate check.')
+
+          # No packaged route or screen may retain saved-address/location management.
+          bad = []
+          for path in web.rglob('*'):
+              if not path.is_file() or path.suffix.lower() not in {'.html', '.js', '.json', '.css'}:
+                  continue
+              text = path.read_text(encoding='utf-8', errors='ignore')
+              if any(term in text for term in (*retired, 'or_saved_locations')):
+                  bad.append(str(path))
+          if bad:
+              raise SystemExit('Retired saved-location feature remains in: ' + ', '.join(bad))
+          print('UR screen source retained; retired saved-location screens/routes removed; legal link and 18-governorate selector verified.')
+          PY
+
       - name: Generate and sync Android project
         working-directory: aur-mobile-source
         run: |
