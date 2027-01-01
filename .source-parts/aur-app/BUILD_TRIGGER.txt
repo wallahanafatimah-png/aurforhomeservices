@@ -1,0 +1,2 @@
+Current AUR Android source archive: aur-source-build.tar.xz
+SHA-256: 167c8bc18f5a8f955e47c425d626ab1b53f8bda93834fb8359fcd358bcedbc6b
