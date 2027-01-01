@@ -1,0 +1,142 @@
+name: Build current AUR Android APK
+
+on:
+  push:
+    branches: [or-app-project-android-build]
+    paths:
+      - '.source-parts/aur-app/**'
+      - '.github/workflows/build-aur-app-from-source.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aur-current-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build and verify current AUR APK
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore exact project source archive
+        env:
+          EXPECTED_SHA256: 167c8bc18f5a8f955e47c425d626ab1b53f8bda93834fb8359fcd358bcedbc6b
+        run: |
+          set -euo pipefail
+          cp .source-parts/aur-app/aur-source-build.tar.xz /tmp/aur-app-source.tar.xz
+          echo "$EXPECTED_SHA256  /tmp/aur-app-source.tar.xz" | sha256sum --check
+          mkdir -p aur-mobile-source
+          tar -xJf /tmp/aur-app-source.tar.xz -C aur-mobile-source
+          test -s aur-mobile-source/package.json
+          test -s aur-mobile-source/screens/customer/c15_customernotifications.html
+          test -s aur-mobile-source/screens/tech/t21_technotifications.html
+
+      - name: Set up Node.js 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Set up Java 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v4
+        with:
+          packages: platform-tools
+
+      - name: Install Android API 37 and build tools
+        run: sdkmanager --install "platform-tools" "platforms;android-37" "build-tools;37.0.0"
+
+      - name: Install dependencies and prepare app
+        working-directory: aur-mobile-source
+        run: |
+          set -euo pipefail
+          npm install --no-audit --no-fund
+          npm run mobile:build
+          test -s www/index.html
+          test -s www/screens/customer/c02_welcome.html
+          test -s www/screens/tech/t16_techdiscounts.html
+          test -s www/screens/customer/c15_customernotifications.html
+          test -s www/screens/tech/t21_technotifications.html
+          test -s www/assets/js/aur-notifications.js
+          test -s www/assets/js/aur-mobile-bridge.js
+
+      - name: Generate and sync Android project
+        working-directory: aur-mobile-source
+        run: |
+          npx cap add android
+          npx cap sync android
+
+      - name: Add permissions and CI release signing
+        working-directory: aur-mobile-source
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          manifest = Path('android/app/src/main/AndroidManifest.xml')
+          content = manifest.read_text(encoding='utf-8')
+          for permission in (
+              'android.permission.INTERNET',
+              'android.permission.ACCESS_COARSE_LOCATION',
+              'android.permission.ACCESS_FINE_LOCATION',
+          ):
+              tag = f'<uses-permission android:name="{permission}" />'
+              if f'android:name="{permission}"' not in content:
+                  content = content.replace('<application', f'    {tag}\n    <application', 1)
+          manifest.write_text(content, encoding='utf-8')
+          gradle = Path('android/app/build.gradle')
+          if not gradle.exists():
+              raise SystemExit('Generated Android app/build.gradle was not found')
+          content = gradle.read_text(encoding='utf-8')
+          if 'signingConfig signingConfigs.debug' not in content:
+              marker = 'release {'
+              if marker not in content:
+                  raise SystemExit('Release build type was not found')
+              content = content.replace(marker, marker + '\n            signingConfig signingConfigs.debug', 1)
+          gradle.write_text(content, encoding='utf-8')
+          PY
+          chmod +x android/gradlew
+
+      - name: Build and verify release APK
+        working-directory: aur-mobile-source/android
+        shell: bash
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon --stacktrace assembleRelease
+          APK='app/build/outputs/apk/release/app-release.apk'
+          test -s "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/apksigner" verify --verbose "$APK"
+          "$ANDROID_HOME/build-tools/37.0.0/aapt" dump badging "$APK" | grep -F "package: name='com.aur.home'"
+          unzip -l "$APK" | grep -F 'assets/public/screens/customer/c15_customernotifications.html'
+          unzip -l "$APK" | grep -F 'assets/public/screens/tech/t21_technotifications.html'
+          unzip -l "$APK" | grep -F 'assets/public/assets/js/aur-notifications.js'
+          unzip -l "$APK" | grep -F 'assets/public/assets/js/aur-mobile-bridge.js'
+          sha256sum "$APK"
+          cp "$APK" /tmp/AUR-current.apk
+
+      - name: Publish direct APK release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          TAG='aur-current-android-v1'
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" /tmp/AUR-current.apk --clobber
+          else
+            gh release create "$TAG" /tmp/AUR-current.apk --title "AUR Android APK - Current 62 Screens" --notes "Installable Android APK built from the current 62-screen AUR project."
+          fi
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: AUR-current-Android-APK
+          path: /tmp/AUR-current.apk
+          if-no-files-found: error
+          retention-days: 14
