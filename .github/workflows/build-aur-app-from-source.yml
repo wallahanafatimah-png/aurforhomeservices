@@ -75,7 +75,6 @@ jobs:
           set -euo pipefail
           python3 - <<'PY'
           from pathlib import Path
-          import re
 
           web = Path('www')
           routes = web / 'config' / 'routes.js'
@@ -86,15 +85,15 @@ jobs:
           # Saved-location management was explicitly removed from the approved UR product.
           retired = ('c17b_customersavedlocations', 'c17c_customeraddlocation')
           for screen_id in retired:
-              pattern = re.compile(
-                  r'^[ \\t]*\\{[ \\t]*\\n'
-                  r'[ \\t]*"id":[ \\t]*"' + re.escape(screen_id) + r'"[\\s\\S]*?'
-                  r'^[ \\t]*\\}[ \\t]*,?[ \\t]*\\n?',
-                  re.MULTILINE
-              )
-              source, count = pattern.subn('', source, count=1)
-              if count != 1:
-                  raise SystemExit(f'Could not remove retired screen route: {screen_id}')
+              id_at = source.find('"id": "' + screen_id + '"')
+              if id_at < 0:
+                  raise SystemExit(f'Could not find retired screen route: {screen_id}')
+              start = source.rfind('\n  {', 0, id_at)
+              close = source.find('\n  },', id_at)
+              if start < 0 or close < 0:
+                  raise SystemExit(f'Could not identify route object boundaries: {screen_id}')
+              end = close + len('\n  },')
+              source = source[:start + 1] + source[end:]
               page = web / 'screens' / 'customer' / f'{screen_id}.html'
               if page.exists():
                   page.unlink()
