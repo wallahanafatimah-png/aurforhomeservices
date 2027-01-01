@@ -58,3 +58,19 @@ config = {
 }
 (ROOT / "tsconfig.json").write_text(json.dumps(config, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 print("Patched tsconfig.json: mobile app only; Deno functions use their own runtime types.")
+
+# Verify the app's shared legal portal before producing Android builds.
+legal_config = ROOT / "src/lib/supabase.ts"
+legal_source = legal_config.read_text(encoding="utf-8")
+legal_url = "https://wallahanafatimah-png.github.io/aurforhomeservices/"
+if f"export const LEGAL_PORTAL_URL = '{legal_url}';" not in legal_source:
+    raise SystemExit("The approved UR legal portal URL is missing or incorrect.")
+for screen in (
+    "src/App.tsx",
+    "src/screens/customer/CustomerExperience.tsx",
+    "src/screens/technician/TechnicianPortal.tsx",
+):
+    screen_source = (ROOT / screen).read_text(encoding="utf-8")
+    if "LEGAL_PORTAL_URL" not in screen_source:
+        raise SystemExit(f"{screen}: legal portal link is not connected.")
+print(f"Verified UR terms and privacy portal: {legal_url}")
